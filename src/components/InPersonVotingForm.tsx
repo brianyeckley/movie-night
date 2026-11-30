@@ -2,8 +2,7 @@
 
 import { submitInPersonVotesAction } from "@/app/actions/inPersonVoting";
 import Toast from "@/components/Toast";
-import { PlotModal } from "@/components/PlotModal";
-import MovieVoteRow from "@/components/MovieVoteRow";
+import VotingOptionsList from "@/components/VotingOptionsList";
 import { useVoteSelection } from "@/hooks/useVoteSelection";
 import type { MovieWithGenres } from "@/lib/types";
 
@@ -39,18 +38,17 @@ export default function InPersonVotingForm({
       })}
       className="flex-col gap-md"
     >
-      {movies.map((movie) => (
-        <MovieVoteRow
-          key={movie.id}
-          movie={movie}
-          mode={vote.isSingle ? "radio" : "checkbox"}
-          name={vote.isSingle ? "inPersonMovieTie" : undefined}
-          checked={vote.isChecked(movie.id)}
-          disabled={vote.isDisabled(movie.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(movie.id, checked)}
-          onShowPlot={vote.setPlotMovie}
-        />
-      ))}
+      <VotingOptionsList
+        movies={movies}
+        mode={vote.isSingle ? "radio" : "checkbox"}
+        name={vote.isSingle ? "inPersonMovieTie" : undefined}
+        requiredVotes={required}
+        selectedCount={vote.selectedIds.length}
+        isPending={vote.isPending}
+        isChecked={vote.isChecked}
+        isDisabled={vote.isDisabled}
+        onToggle={vote.toggle}
+      />
 
       <div className="vote-submit-bar">
         {vote.error && <div className="vote-error">{vote.error}</div>}
@@ -67,7 +65,6 @@ export default function InPersonVotingForm({
         </button>
       </div>
       <Toast message={vote.toastMsg} onClose={vote.clearToast} />
-      <PlotModal movie={vote.plotMovie} onClose={() => vote.setPlotMovie(null)} />
     </form>
   );
 }

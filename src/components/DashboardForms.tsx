@@ -32,10 +32,10 @@ import {
 } from "@/lib/rounds";
 import type {
   ActiveWeek,
-  Category,
   MovieWithGenres,
   MovieWithGenresAndCategory,
   RoundFormProps,
+  SubcategoryVoteOption,
   User,
 } from "@/lib/types";
 
@@ -135,7 +135,7 @@ export async function MovieVotingForm({ week, currentUserId }: RoundFormProps) {
 
   let titleTarget = "";
   let movies: MovieWithGenres[] = [];
-  let subcategories: Category[] = [];
+  let subcategories: SubcategoryVoteOption[] = [];
 
   if (week.selectedThemeId) {
     // Theme week or theme won Round 1
@@ -178,11 +178,25 @@ export async function MovieVotingForm({ week, currentUserId }: RoundFormProps) {
     });
     movies = sortMoviesByTitle(rawMovies);
 
-    // Subcategories in this category
-    subcategories = await db.category.findMany({
+    // Subcategories in this category, along with their eligible movies so the
+    // Icons view can render a poster collage and preview list for each folder.
+    const rawSubcategories = await db.category.findMany({
       where: { parentId: week.selectedCategoryId, deletedAt: null },
+      include: {
+        movies: {
+          where: {
+            deletedAt: null,
+            ...(isLegacy ? {} : { watched: false }),
+          },
+          select: { id: true, title: true, year: true, posterUrl: true },
+        },
+      },
       orderBy: { name: "asc" },
     });
+    subcategories = rawSubcategories.map((sub) => ({
+      ...sub,
+      movies: sortMoviesByTitle(sub.movies),
+    }));
   }
 
   // User's current votes in this round
@@ -220,14 +234,23 @@ export async function MovieVotingForm({ week, currentUserId }: RoundFormProps) {
 export async function SubcategoryVotingForm({ week, currentUserId }: RoundFormProps) {
   if (!week.selectedSubcategoryId) return <p>Subcategory not selected.</p>;
 
-  const subcategory = await db.category.findUnique({
+  const rawSubcategory = await db.category.findUnique({
     where: { id: week.selectedSubcategoryId },
+    include: {
+      movies: {
+        where: { deletedAt: null, watched: false },
+        select: { id: true, title: true, year: true, posterUrl: true },
+      },
+    },
   });
+  const subcategory: SubcategoryVoteOption | null = rawSubcategory
+    ? { ...rawSubcategory, movies: sortMoviesByTitle(rawSubcategory.movies) }
+    : null;
 
   const isRound2c = week.status === "SUBCATEGORY_TIEBREAKER_VOTING";
 
   let movies: MovieWithGenres[] = [];
-  let subcategories: Category[] = [];
+  let subcategories: SubcategoryVoteOption[] = [];
   let isTie = false;
   let maxVotes = 3;
   let roundCode = "ROUND_2_SUB_MOVIE";

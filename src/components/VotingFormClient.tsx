@@ -8,12 +8,10 @@ import {
   submitFinalVoteAction,
   submitCategoryTiebreakerVotesAction,
 } from "@/app/actions";
-import { FolderOpen } from "lucide-react";
 import Toast from "@/components/Toast";
-import { PlotModal } from "@/components/PlotModal";
-import MovieVoteRow from "@/components/MovieVoteRow";
+import VotingOptionsList from "@/components/VotingOptionsList";
 import { useVoteSelection } from "@/hooks/useVoteSelection";
-import type { Category, MovieWithGenres } from "@/lib/types";
+import type { MovieWithGenres, SubcategoryVoteOption } from "@/lib/types";
 
 // ======================================================================
 // Shared pieces
@@ -67,51 +65,6 @@ function CategoryVoteRow({
             Current Theme
           </span>
         )}
-      </div>
-    </label>
-  );
-}
-
-interface SubcategoryVoteRowProps {
-  subcategory: Category;
-  /** Matches the movie rows beside it, so one round never mixes both. */
-  mode: "checkbox" | "radio";
-  checked: boolean;
-  disabled: boolean;
-  name?: string;
-  onToggle: (checked: boolean) => void;
-}
-
-/** A subcategory offered as a single option alongside individual movies. */
-function SubcategoryVoteRow({
-  subcategory,
-  mode,
-  checked,
-  disabled,
-  name,
-  onToggle,
-}: SubcategoryVoteRowProps) {
-  return (
-    <label
-      className={`voting-card items-center gap-md ${checked ? "checked" : ""} ${
-        disabled ? "disabled" : "enabled"
-      }`}
-    >
-      <input
-        type={mode}
-        name={name}
-        value={subcategory.id}
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onToggle(e.target.checked)}
-        className="vote-checkbox"
-      />
-      <div className="flex-col">
-        <span className="font-bold text-lg"><FolderOpen size="1em" className="inline-icon" /> {subcategory.name} (Subcategory)</span>
-        <span className="text-sm-alt text-secondary">
-          Triggers an additional voting round for movies in this subcategory if
-          selected
-        </span>
       </div>
     </label>
   );
@@ -186,7 +139,7 @@ export function CategoryVotingFormClient({
 interface MovieVotingFormClientProps {
   weekId: string;
   movies: MovieWithGenres[];
-  subcategories: Category[];
+  subcategories: SubcategoryVoteOption[];
   initialVotes: string[];
 }
 
@@ -212,28 +165,17 @@ export function MovieVotingFormClient({
       })}
       className="flex-col gap-md"
     >
-      {subcategories.map((sub) => (
-        <SubcategoryVoteRow
-          key={sub.id}
-          subcategory={sub}
-          mode="checkbox"
-          checked={vote.isChecked(sub.id)}
-          disabled={vote.isDisabled(sub.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(sub.id, checked)}
-        />
-      ))}
-
-      {movies.map((movie) => (
-        <MovieVoteRow
-          key={movie.id}
-          movie={movie}
-          mode="checkbox"
-          checked={vote.isChecked(movie.id)}
-          disabled={vote.isDisabled(movie.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(movie.id, checked)}
-          onShowPlot={vote.setPlotMovie}
-        />
-      ))}
+      <VotingOptionsList
+        movies={movies}
+        subcategories={subcategories}
+        mode="checkbox"
+        requiredVotes={required}
+        selectedCount={vote.selectedIds.length}
+        isPending={vote.isPending}
+        isChecked={vote.isChecked}
+        isDisabled={vote.isDisabled}
+        onToggle={vote.toggle}
+      />
 
       <div className="vote-submit-bar">
         {vote.error && <div className="vote-error">{vote.error}</div>}
@@ -250,7 +192,6 @@ export function MovieVotingFormClient({
         </button>
       </div>
       <Toast message={vote.toastMsg} onClose={vote.clearToast} />
-      <PlotModal movie={vote.plotMovie} onClose={() => vote.setPlotMovie(null)} />
     </form>
   );
 }
@@ -261,7 +202,7 @@ export function MovieVotingFormClient({
 interface SubcategoryVotingFormClientProps {
   weekId: string;
   movies: MovieWithGenres[];
-  subcategories?: Category[];
+  subcategories?: SubcategoryVoteOption[];
   initialVotes: string[];
   isTie?: boolean;
   maxVotes?: number;
@@ -302,30 +243,18 @@ export function SubcategoryVotingFormClient({
       })}
       className="flex-col gap-md"
     >
-      {subcategories.map((sub) => (
-        <SubcategoryVoteRow
-          key={sub.id}
-          subcategory={sub}
-          mode={vote.isSingle ? "radio" : "checkbox"}
-          name={vote.isSingle ? "subMovieId" : undefined}
-          checked={vote.isChecked(sub.id)}
-          disabled={vote.isDisabled(sub.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(sub.id, checked)}
-        />
-      ))}
-
-      {movies.map((movie) => (
-        <MovieVoteRow
-          key={movie.id}
-          movie={movie}
-          mode={vote.isSingle ? "radio" : "checkbox"}
-          name={vote.isSingle ? "subMovieId" : undefined}
-          checked={vote.isChecked(movie.id)}
-          disabled={vote.isDisabled(movie.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(movie.id, checked)}
-          onShowPlot={vote.setPlotMovie}
-        />
-      ))}
+      <VotingOptionsList
+        movies={movies}
+        subcategories={subcategories}
+        mode={vote.isSingle ? "radio" : "checkbox"}
+        name={vote.isSingle ? "subMovieId" : undefined}
+        requiredVotes={required}
+        selectedCount={vote.selectedIds.length}
+        isPending={vote.isPending}
+        isChecked={vote.isChecked}
+        isDisabled={vote.isDisabled}
+        onToggle={vote.toggle}
+      />
 
       <div className="vote-submit-bar">
         {vote.error && <div className="vote-error">{vote.error}</div>}
@@ -338,7 +267,6 @@ export function SubcategoryVotingFormClient({
         </button>
       </div>
       <Toast message={vote.toastMsg} onClose={vote.clearToast} />
-      <PlotModal movie={vote.plotMovie} onClose={() => vote.setPlotMovie(null)} />
     </form>
   );
 }
@@ -375,18 +303,17 @@ export function ShortlistVotingFormClient({
       })}
       className="flex-col gap-md"
     >
-      {movies.map((movie) => (
-        <MovieVoteRow
-          key={movie.id}
-          movie={movie}
-          mode={vote.isSingle ? "radio" : "checkbox"}
-          name={vote.isSingle ? "shortlistMovieId" : undefined}
-          checked={vote.isChecked(movie.id)}
-          disabled={vote.isDisabled(movie.id) || vote.isPending}
-          onToggle={(checked) => vote.toggle(movie.id, checked)}
-          onShowPlot={vote.setPlotMovie}
-        />
-      ))}
+      <VotingOptionsList
+        movies={movies}
+        mode={vote.isSingle ? "radio" : "checkbox"}
+        name={vote.isSingle ? "shortlistMovieId" : undefined}
+        requiredVotes={required}
+        selectedCount={vote.selectedIds.length}
+        isPending={vote.isPending}
+        isChecked={vote.isChecked}
+        isDisabled={vote.isDisabled}
+        onToggle={vote.toggle}
+      />
 
       <div className="vote-submit-bar">
         {vote.error && <div className="vote-error">{vote.error}</div>}
@@ -403,7 +330,6 @@ export function ShortlistVotingFormClient({
         </button>
       </div>
       <Toast message={vote.toastMsg} onClose={vote.clearToast} />
-      <PlotModal movie={vote.plotMovie} onClose={() => vote.setPlotMovie(null)} />
     </form>
   );
 }
@@ -440,18 +366,17 @@ export function FinalVotingFormClient({
       })}
       className="flex-col gap-md"
     >
-      {movies.map((movie) => (
-        <MovieVoteRow
-          key={movie.id}
-          movie={movie}
-          mode="radio"
-          name="movieId"
-          checked={vote.isChecked(movie.id)}
-          disabled={vote.isPending}
-          onToggle={(checked) => vote.toggle(movie.id, checked)}
-          onShowPlot={vote.setPlotMovie}
-        />
-      ))}
+      <VotingOptionsList
+        movies={movies}
+        mode="radio"
+        name="movieId"
+        requiredVotes={required}
+        selectedCount={vote.selectedIds.length}
+        isPending={vote.isPending}
+        isChecked={vote.isChecked}
+        isDisabled={vote.isDisabled}
+        onToggle={vote.toggle}
+      />
 
       <div className="vote-submit-bar">
         {vote.error && <div className="vote-error">{vote.error}</div>}
@@ -468,7 +393,6 @@ export function FinalVotingFormClient({
         </button>
       </div>
       <Toast message={vote.toastMsg} onClose={vote.clearToast} />
-      <PlotModal movie={vote.plotMovie} onClose={() => vote.setPlotMovie(null)} />
     </form>
   );
 }

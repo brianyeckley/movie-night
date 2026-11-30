@@ -13,6 +13,19 @@ export type Genre = Prisma.GenreModel;
 export type Theme = Prisma.ThemeModel;
 export type User = Prisma.UserModel;
 
+/** Minimal movie info shown on a subcategory's poster-collage tile and detail modal. */
+export interface SubcategoryMoviePreview {
+  id: string;
+  title: string;
+  year: number | null;
+  posterUrl: string | null;
+}
+
+/** A subcategory offered alongside individual movies in a voting round. */
+export type SubcategoryVoteOption = Category & {
+  movies?: SubcategoryMoviePreview[];
+};
+
 /** A movie as rendered in a voting row. */
 export type MovieWithGenres = Prisma.MovieGetPayload<{
   include: { genres: true; themes: true };
