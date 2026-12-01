@@ -1,6 +1,12 @@
 import { db } from "@/lib/db";
 import { sortMoviesByTitle } from "@/lib/movie-sort";
-import { approvedVotes, tallyVotes, type RoundCode } from "@/lib/rounds";
+import {
+  approvedVotes,
+  approvedVotesForRound,
+  finalTiebreakerMaxVotes,
+  tallyVotes,
+  type RoundCode,
+} from "@/lib/rounds";
 
 // Helper: Load every vote cast in one round of a week, approved or not
 function loadRawRoundVotes(weekId: string, round: RoundCode) {
@@ -82,6 +88,26 @@ export async function getShortlistMovies(
 export async function getFinalTiebreakerMovies(weekId: string) {
   const { tiedIds } = tallyVotes(await loadRoundVotes(weekId, "ROUND_3_SHORTLIST"));
   return loadMoviesById(tiedIds);
+}
+
+// Helper: Determine whether Round 4 (final tiebreaker) allows 1 or 2 votes per person
+export async function getFinalTiebreakerMaxVotes(
+  weekId: string,
+  finalMovieIds?: string[]
+): Promise<1 | 2> {
+  const votes = await db.weekVote.findMany({
+    where: {
+      weekId,
+      round: { in: ["ROUND_2_MOVIE", "ROUND_2_SUB_MOVIE", "ROUND_3_SHORTLIST"] },
+    },
+    include: { user: true },
+  });
+
+  const resolvedFinalIds =
+    finalMovieIds ??
+    tallyVotes(approvedVotesForRound(votes, "ROUND_3_SHORTLIST")).tiedIds;
+
+  return finalTiebreakerMaxVotes(resolvedFinalIds, votes);
 }
 
 // Helper: Get category tiebreaker categories from Round 1 category voting ties

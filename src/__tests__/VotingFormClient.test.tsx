@@ -210,6 +210,35 @@ describe("Round 4 - final tiebreaker", () => {
     expect((screen.getByRole("radio", { name: /Brazil/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByRole("button", { name: /Update Final Vote/ })).toBeDefined();
   });
+
+  it("renders checkboxes and submits 2 picks when maxVotes is 2", async () => {
+    render(
+      <FinalVotingFormClient
+        weekId="week-1"
+        movies={MOVIES}
+        initialVotes={[]}
+        maxVotes={2}
+      />
+    );
+
+    const submit = screen.getByRole("button", { name: /Cast Final Votes/ }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Alien/ }));
+    expect(submit.textContent).toBe("Cast Final Votes (1 more)");
+    expect(submit.disabled).toBe(true);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: /Cube/ }));
+    expect(submit.textContent).toBe("Cast Final Votes");
+    expect(submit.disabled).toBe(false);
+    expect((screen.getByRole("checkbox", { name: /Brazil/ }) as HTMLInputElement).disabled).toBe(true);
+
+    await userEvent.click(submit);
+
+    await waitFor(() =>
+      expect(submitFinalVoteAction).toHaveBeenCalledWith("week-1", ["m1", "m3"])
+    );
+  });
 });
 
 describe("Round 1b - category tiebreaker", () => {

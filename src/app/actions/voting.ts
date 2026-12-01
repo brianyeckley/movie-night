@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getActiveUser } from "./user";
 import { advanceWeekRound } from "@/lib/round-engine";
 import { tallyVotes, type RoundCode } from "@/lib/rounds";
+import { getFinalTiebreakerMaxVotes } from "@/lib/voting-helpers";
 
 /**
  * Replace this user's votes for one round.
@@ -150,19 +151,27 @@ export async function submitShortlistVotesAction(weekId: string, movieIds: strin
   revalidatePath("/");
 }
 
-// 9. Submit Final Tiebreaker Vote (Round 4)
-export async function submitFinalVoteAction(weekId: string, movieId: string) {
+// 9. Submit Final Tiebreaker Vote(s) (Round 4)
+export async function submitFinalVoteAction(
+  weekId: string,
+  movieIds: string | string[]
+) {
+  const targetIds = Array.isArray(movieIds) ? movieIds : [movieIds];
+  const maxAllowed = await getFinalTiebreakerMaxVotes(weekId);
+
   const currentUser = await prepareVote(
-    [movieId],
-    1,
-    "You can select a maximum of 1 movie."
+    targetIds,
+    maxAllowed,
+    maxAllowed === 1
+      ? "You can select a maximum of 1 movie."
+      : `You can select a maximum of ${maxAllowed} movies.`
   );
 
   await replaceVotes({
     weekId,
     userId: currentUser.id,
     round: "ROUND_4_TIEBREAKER",
-    targetIds: [movieId],
+    targetIds,
   });
 
   revalidatePath("/");

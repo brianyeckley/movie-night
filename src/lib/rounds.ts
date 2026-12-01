@@ -173,3 +173,65 @@ export function approvedVotes<T extends { user: { isApproved: boolean } }>(
 ): T[] {
   return votes.filter((v) => v.user.isApproved);
 }
+
+export interface NominationVote {
+  round: string;
+  targetId: string;
+  userId?: string;
+  user: { id?: string; isApproved: boolean };
+}
+
+/**
+ * Determine the per-person vote limit (1 or 2) for Round 4 (`FINAL_VOTING`).
+ *
+ * Grants 2 votes if and only if there are at least 3 finalists and each
+ * finalist traces back to a single, distinct original nominator such that
+ * every voter from the original nomination round has exactly 1 movie
+ * represented. Otherwise grants 1 vote.
+ */
+export function finalTiebreakerMaxVotes(
+  finalMovieIds: string[],
+  weekVotes: NominationVote[],
+): 1 | 2 {
+  const uniqueFinalIds = Array.from(new Set(finalMovieIds));
+  // With 2 (or fewer) finalists, 2 votes would force every voter to pick all options.
+  if (uniqueFinalIds.length < 3) return 1;
+
+  const r2Votes = approvedVotesForRound(weekVotes, "ROUND_2_MOVIE");
+  const r2SubVotes = approvedVotesForRound(weekVotes, "ROUND_2_SUB_MOVIE");
+
+  // If Round 2 had an outright subcategory winner and Round 2b was the initial
+  // movie nomination round inside that subcategory, trace nominations to 2b.
+  const isOutrightSubcategory =
+    tallyVotes(r2Votes).tiedIds.length === 1 && r2SubVotes.length > 0;
+  const nominationVotes = isOutrightSubcategory ? r2SubVotes : r2Votes;
+
+  const nominatorsByMovie = new Map<string, Set<string>>();
+  const allNominators = new Set<string>();
+
+  for (const vote of nominationVotes) {
+    const voterId = vote.userId ?? vote.user.id;
+    if (!voterId) return 1;
+    allNominators.add(voterId);
+
+    let set = nominatorsByMovie.get(vote.targetId);
+    if (!set) {
+      set = new Set();
+      nominatorsByMovie.set(vote.targetId, set);
+    }
+    set.add(voterId);
+  }
+
+  if (allNominators.size !== uniqueFinalIds.length) return 1;
+
+  const representedVoters = new Set<string>();
+  for (const movieId of uniqueFinalIds) {
+    const nominators = nominatorsByMovie.get(movieId);
+    if (!nominators || nominators.size !== 1) return 1;
+    const [nominator] = nominators;
+    if (representedVoters.has(nominator)) return 1;
+    representedVoters.add(nominator);
+  }
+
+  return representedVoters.size === allNominators.size ? 2 : 1;
+}

@@ -11,7 +11,12 @@
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { notifyRoundAdvanced } from "@/lib/discord";
-import { approvedVotesForRound, tallyVotes, type RoundCode } from "@/lib/rounds";
+import {
+  approvedVotesForRound,
+  finalTiebreakerMaxVotes,
+  tallyVotes,
+  type RoundCode,
+} from "@/lib/rounds";
 
 /**
  * A week loaded with its votes and each vote's user.
@@ -470,14 +475,16 @@ export async function advanceWeekRound(
         where: { id: { in: topMovies } },
         select: { title: true },
       });
+      const finalMaxVotes = finalTiebreakerMaxVotes(topMovies, week.votes);
       notifyRoundAdvanced(weekId, "SHORTLIST_VOTING", "FINAL_VOTING", {
         tiedItems: tiedMovies.map(m => m.title),
+        ...(finalMaxVotes === 2 ? { finalMaxVotes } : {}),
       }).catch((e) => console.error("Discord notification error:", e));
     }
   } 
   else if (week.status === "FINAL_VOTING") {
     // ----------------------------------------
-    // ROUND 4: Tiebreaker (1 vote per user)
+    // ROUND 4: Tiebreaker (1 vote per user, or 2 when each finalist is from a different nominator)
     // ----------------------------------------
     const { tiedIds: winners, total } = roundTally("ROUND_4_TIEBREAKER");
     if (total === 0) return { success: false, error: "No votes have been cast yet." };

@@ -216,5 +216,46 @@ describe("Voting Server Actions", () => {
         ],
       });
     });
+
+    it("rejects 2 votes when the final round is a standard 1-vote tiebreaker", async () => {
+      vi.mocked(getActiveUser).mockResolvedValueOnce(mockUser);
+
+      await expect(
+        submitFinalVoteAction("week-1", ["movie-1", "movie-2"])
+      ).rejects.toThrow("You can select a maximum of 1 movie.");
+    });
+
+    it("allows 2 votes (and rejects 3) when each finalist was nominated by a different person", async () => {
+      const onePerPersonVotes = [
+        { round: "ROUND_2_MOVIE", userId: "brian", targetId: "m1", user: { id: "brian", isApproved: true } },
+        { round: "ROUND_2_MOVIE", userId: "brian", targetId: "m4", user: { id: "brian", isApproved: true } },
+        { round: "ROUND_2_MOVIE", userId: "stew", targetId: "m2", user: { id: "stew", isApproved: true } },
+        { round: "ROUND_2_MOVIE", userId: "stew", targetId: "m5", user: { id: "stew", isApproved: true } },
+        { round: "ROUND_2_MOVIE", userId: "nick", targetId: "m3", user: { id: "nick", isApproved: true } },
+        { round: "ROUND_2_MOVIE", userId: "nick", targetId: "m6", user: { id: "nick", isApproved: true } },
+        { round: "ROUND_3_SHORTLIST", userId: "brian", targetId: "m1", user: { id: "brian", isApproved: true } },
+        { round: "ROUND_3_SHORTLIST", userId: "stew", targetId: "m2", user: { id: "stew", isApproved: true } },
+        { round: "ROUND_3_SHORTLIST", userId: "nick", targetId: "m3", user: { id: "nick", isApproved: true } },
+      ] as any;
+
+      vi.mocked(getActiveUser).mockResolvedValueOnce(mockUser);
+      vi.mocked(db.weekVote.findMany).mockResolvedValueOnce(onePerPersonVotes);
+
+      await submitFinalVoteAction("week-1", ["m1", "m2"]);
+
+      expect(db.weekVote.createMany).toHaveBeenCalledWith({
+        data: [
+          { weekId: "week-1", userId: "user-1", round: "ROUND_4_TIEBREAKER", targetId: "m1" },
+          { weekId: "week-1", userId: "user-1", round: "ROUND_4_TIEBREAKER", targetId: "m2" },
+        ],
+      });
+
+      vi.mocked(getActiveUser).mockResolvedValueOnce(mockUser);
+      vi.mocked(db.weekVote.findMany).mockResolvedValueOnce(onePerPersonVotes);
+
+      await expect(
+        submitFinalVoteAction("week-1", ["m1", "m2", "m3"])
+      ).rejects.toThrow("You can select a maximum of 2 movies.");
+    });
   });
 });

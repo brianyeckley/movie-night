@@ -155,7 +155,7 @@ graph TD
 *   **Round 2b**: `SUBCATEGORY_VOTING` (Target: Subcategory Movie / Subcategory folder, Limit: Max 3 votes)
     *   *Note: In the event of a tie in Round 2 involving a subcategory and movies, the subcategory folder is shown as a selectable option alongside the individual tied movies.*
 *   **Round 3**: `SHORTLIST_VOTING` (Target: Shortlist Movie, Limit: Max 3 votes)
-*   **Round 4**: `FINAL_VOTING` (Target: Shortlist Movie, Limit: 1 vote, random draw tiebreak)
+*   **Round 4**: `FINAL_VOTING` (Target: Shortlist Movie, Limit: 1 vote, or 2 votes if each finalist was originally nominated by a different person with 1 per voter; random draw tiebreak if still tied)
 
 ### In-Person Week Statuses (`MovieNightWeek.isInPerson === true`)
 Vote limits live in `IN_PERSON_ROUNDS` in `src/lib/rounds.ts`, which is what the

@@ -340,36 +340,52 @@ export function ShortlistVotingFormClient({
 interface FinalVotingFormClientProps {
   weekId: string;
   movies: MovieWithGenres[];
-  initialVoteId: string | null;
+  initialVotes?: string[];
+  initialVoteId?: string | null;
+  maxVotes?: 1 | 2;
 }
 
 export function FinalVotingFormClient({
   weekId,
   movies,
-  initialVoteId,
+  initialVotes,
+  initialVoteId = null,
+  maxVotes = 1,
 }: FinalVotingFormClientProps) {
+  const seededVotes = initialVotes ?? (initialVoteId ? [initialVoteId] : []);
   const vote = useVoteSelection({
-    initialVotes: initialVoteId ? [initialVoteId] : [],
-    maxVotes: 1,
+    initialVotes: seededVotes,
+    maxVotes,
   });
 
-  const required = Math.min(1, movies.length);
+  const required = Math.min(maxVotes, movies.length);
   const remaining = Math.max(0, required - vote.selectedIds.length);
-  const baseLabel = initialVoteId ? "Update Final Vote" : "Cast Final Vote";
+  const baseLabel = vote.hasExistingVotes
+    ? vote.isSingle
+      ? "Update Final Vote"
+      : "Update Final Votes"
+    : vote.isSingle
+    ? "Cast Final Vote"
+    : "Cast Final Votes";
 
   return (
     <form
       onSubmit={vote.handleSubmit({
-        emptyMessage: "⚠️ Please select a movie before casting your vote.",
-        successMessage: "Final tiebreaker vote cast successfully!",
-        action: (ids) => submitFinalVoteAction(weekId, ids[0]),
+        emptyMessage: vote.isSingle
+          ? "⚠️ Please select a movie before casting your vote."
+          : "⚠️ Please select at least one movie before casting your votes.",
+        successMessage: vote.isSingle
+          ? "Final tiebreaker vote cast successfully!"
+          : "Final tiebreaker votes cast successfully!",
+        action: (ids) =>
+          submitFinalVoteAction(weekId, vote.isSingle ? ids[0] : ids),
       })}
       className="flex-col gap-md"
     >
       <VotingOptionsList
         movies={movies}
-        mode="radio"
-        name="movieId"
+        mode={vote.isSingle ? "radio" : "checkbox"}
+        name={vote.isSingle ? "movieId" : undefined}
         requiredVotes={required}
         selectedCount={vote.selectedIds.length}
         isPending={vote.isPending}
@@ -386,7 +402,9 @@ export function FinalVotingFormClient({
           className="btn btn-primary"
         >
           {vote.isPending
-            ? "Submitting Vote..."
+            ? vote.isSingle
+              ? "Submitting Vote..."
+              : "Submitting Votes..."
             : remaining > 0
             ? `${baseLabel} (${remaining} more)`
             : baseLabel}

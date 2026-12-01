@@ -25,6 +25,7 @@ import {
 import InPersonVotingForm from "@/components/InPersonVotingForm";
 import {
   approvedVotes,
+  finalTiebreakerMaxVotes,
   IN_PERSON_ROUNDS,
   tallyVotes,
   type InPersonStatus,
@@ -399,23 +400,31 @@ export async function ShortlistVotingForm({ week, currentUserId }: RoundFormProp
 export async function FinalVotingForm({ week, currentUserId }: RoundFormProps) {
   // Dynamically compile tied movies from Round 3
   const movies = await getFinalTiebreakerMovies(week.id);
+  const maxVotes = finalTiebreakerMaxVotes(
+    movies.map((m) => m.id),
+    week.votes
+  );
 
-  // User's current vote in this round
-  const userVote = await db.weekVote.findFirst({
+  // User's current vote(s) in this round
+  const userVotes = await db.weekVote.findMany({
     where: { weekId: week.id, userId: currentUserId, round: "ROUND_4_TIEBREAKER" },
   });
+  const userVoteIds = userVotes.map((v) => v.targetId);
 
   return (
     <div>
       <h3 className="text-3xl font-bold mb-sm">Round 4: Final Tiebreaker</h3>
       <p className="text-secondary mb-xl text-md">
-        A tie has occurred in the shortlist round! Vote on the remaining tied options. If a tie persists here, a random winner will be selected. (1 Vote)
+        {maxVotes === 2
+          ? "Each movie in the final tiebreaker was originally nominated by a different person, so everyone gets 2 votes to help avoid a deadlock. If a tie persists here, a random winner will be selected. (2 Votes)"
+          : "A tie has occurred in the shortlist round! Vote on the remaining tied options. If a tie persists here, a random winner will be selected. (1 Vote)"}
       </p>
 
       <FinalVotingFormClient
         weekId={week.id}
         movies={movies}
-        initialVoteId={userVote?.targetId || null}
+        initialVotes={userVoteIds}
+        maxVotes={maxVotes}
       />
     </div>
   );

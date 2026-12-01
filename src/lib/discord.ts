@@ -98,6 +98,7 @@ export async function notifyRoundAdvanced(
     isRandom?: boolean;
     isTie?: boolean;
     tiedItems?: string[];
+    finalMaxVotes?: number;
   }
 ) {
   const week = await db.movieNightWeek.findUnique({
@@ -208,7 +209,10 @@ export async function notifyRoundAdvanced(
         thumbnail = { url: details.winnerPoster };
       }
     } else if (newStatus === "FINAL_VOTING") {
-      description = `**Round 3 (Shortlist Voting)** ended in a tie! We are advancing to the Final Tiebreaker.`;
+      description =
+        details.finalMaxVotes === 2
+          ? `**Round 3 (Shortlist Voting)** ended in a tie! Since each finalist was originally nominated by a different person, everyone gets **2 votes** in the Final Tiebreaker.`
+          : `**Round 3 (Shortlist Voting)** ended in a tie! We are advancing to the Final Tiebreaker.`;
       if (details.tiedItems && details.tiedItems.length > 0) {
         fields.push({
           name: "Tied Movies",

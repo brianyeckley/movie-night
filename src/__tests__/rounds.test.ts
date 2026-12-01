@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   approvedVotes,
   approvedVotesForRound,
+  finalTiebreakerMaxVotes,
   formatRound,
   formatStatus,
   IN_PERSON_ROUNDS,
@@ -146,6 +147,143 @@ describe("rounds", () => {
 
       expect(result).toHaveLength(1);
       expect(result[0].targetId).toBe("a");
+    });
+  });
+
+  describe("finalTiebreakerMaxVotes", () => {
+    const v = (
+      round: string,
+      userId: string,
+      targetId: string,
+      isApproved = true
+    ) => ({
+      round,
+      userId,
+      targetId,
+      user: { id: userId, isApproved },
+    });
+
+    const threePersonR2 = [
+      v("ROUND_2_MOVIE", "brian", "after-hours"),
+      v("ROUND_2_MOVIE", "brian", "lost-highway"),
+      v("ROUND_2_MOVIE", "stew", "pacific-rim"),
+      v("ROUND_2_MOVIE", "stew", "ace-ventura"),
+      v("ROUND_2_MOVIE", "nick", "star-wars"),
+      v("ROUND_2_MOVIE", "nick", "indiana-jones"),
+    ];
+
+    it("grants 2 votes when each finalist is from a different nominator (1 per person)", () => {
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "pacific-rim", "star-wars"],
+          threePersonR2
+        )
+      ).toBe(2);
+    });
+
+    it("grants 2 votes for 4 voters with 1 finalist each", () => {
+      const fourPersonR2 = [
+        ...threePersonR2,
+        v("ROUND_2_MOVIE", "alex", "alien"),
+        v("ROUND_2_MOVIE", "alex", "blade-runner"),
+      ];
+
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "pacific-rim", "star-wars", "alien"],
+          fourPersonR2
+        )
+      ).toBe(2);
+    });
+
+    it("stays at 1 vote when only 2 finalists remain (even if from different nominators)", () => {
+      expect(
+        finalTiebreakerMaxVotes(["after-hours", "pacific-rim"], threePersonR2)
+      ).toBe(1);
+
+      const twoPersonR2 = [
+        v("ROUND_2_MOVIE", "brian", "after-hours"),
+        v("ROUND_2_MOVIE", "stew", "pacific-rim"),
+      ];
+      expect(
+        finalTiebreakerMaxVotes(["after-hours", "pacific-rim"], twoPersonR2)
+      ).toBe(1);
+    });
+
+    it("stays at 1 vote when one person has 2 finalists and another has 0", () => {
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "lost-highway", "pacific-rim"],
+          threePersonR2
+        )
+      ).toBe(1);
+    });
+
+    it("stays at 1 vote when more finalists than nominators remain", () => {
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "lost-highway", "pacific-rim", "star-wars"],
+          threePersonR2
+        )
+      ).toBe(1);
+    });
+
+    it("stays at 1 vote when a finalist was co-nominated by multiple voters", () => {
+      const coNominated = [
+        v("ROUND_2_MOVIE", "brian", "after-hours"),
+        v("ROUND_2_MOVIE", "stew", "after-hours"),
+        v("ROUND_2_MOVIE", "stew", "pacific-rim"),
+        v("ROUND_2_MOVIE", "nick", "star-wars"),
+      ];
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "pacific-rim", "star-wars"],
+          coNominated
+        )
+      ).toBe(1);
+    });
+
+    it("ignores unapproved voters when evaluating original nominations", () => {
+      const withUnapproved = [
+        ...threePersonR2,
+        v("ROUND_2_MOVIE", "guest", "after-hours", false),
+        v("ROUND_2_MOVIE", "guest", "other-movie", false),
+      ];
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "pacific-rim", "star-wars"],
+          withUnapproved
+        )
+      ).toBe(2);
+    });
+
+    it("traces nominations to Round 2b when a subcategory won Round 2 outright", () => {
+      const subVotes = [
+        v("ROUND_2_MOVIE", "brian", "sub-jcvd"),
+        v("ROUND_2_MOVIE", "stew", "sub-jcvd"),
+        v("ROUND_2_MOVIE", "nick", "sub-jcvd"),
+        v("ROUND_2_SUB_MOVIE", "brian", "bloodsport"),
+        v("ROUND_2_SUB_MOVIE", "brian", "kickboxer"),
+        v("ROUND_2_SUB_MOVIE", "stew", "timecop"),
+        v("ROUND_2_SUB_MOVIE", "stew", "cyborg"),
+        v("ROUND_2_SUB_MOVIE", "nick", "sudden-death"),
+        v("ROUND_2_SUB_MOVIE", "nick", "lionheart"),
+      ];
+      expect(
+        finalTiebreakerMaxVotes(
+          ["bloodsport", "timecop", "sudden-death"],
+          subVotes
+        )
+      ).toBe(2);
+    });
+
+    it("stays at 1 vote if a finalist was not nominated in the nomination round", () => {
+      expect(
+        finalTiebreakerMaxVotes(
+          ["after-hours", "pacific-rim", "unpacked-sub-movie"],
+          threePersonR2
+        )
+      ).toBe(1);
     });
   });
 });
